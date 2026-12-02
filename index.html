@@ -281,8 +281,10 @@ html{font-size:clamp(11px,min(1.5vh,3.6vw),19px)}
 .editbtns .save{--c:var(--hot);color:#fff}
 .x.ed:hover{color:var(--hot-dark)}
 
-.foot{display:flex;justify-content:center;gap:.5rem;align-items:center;padding:.9rem 0 1.2rem;color:var(--sub);font-size:.78rem}
+.foot{flex-wrap:wrap;display:flex;justify-content:center;gap:.5rem;align-items:center;padding:.9rem 0 1.2rem;color:var(--sub);font-size:.78rem}
 .foot button{color:var(--sub);text-decoration:underline;text-underline-offset:.18rem;cursor:pointer}
+.foot[hidden],.foot [hidden]{display:none}
+.fsgrp{display:inline-flex;gap:.5rem;align-items:center}
 .foot button:hover{color:var(--hot-dark)}
 </style>
 </head>
@@ -353,6 +355,9 @@ html{font-size:clamp(11px,min(1.5vh,3.6vw),19px)}
   </main>
   <footer class="foot">
     <button type="button" id="bkSave">백업 저장</button><span>·</span><button type="button" id="bkLoad">백업 불러오기</button>
+    <span class="fsgrp" hidden><span>·</span><button type="button" id="fsNew">자동저장 파일 만들기</button><span>·</span><button type="button" id="fsOpen">저장 파일 열기</button></span>
+    <button type="button" id="fsAllow" hidden>저장 파일 다시 허용</button>
+    <span id="fsState" hidden>파일에 자동 저장 중</span>
     <input type="file" id="bkFile" accept=".json,application/json" hidden>
   </footer>
 </div>
@@ -586,6 +591,7 @@ var dbDoc=null,dbTimer=null;
 function save(){
   S.updatedAt=Date.now();
   try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+  if(typeof fsQueue==='function'&&fsHandle)fsQueue();
   if(dbDoc){
     clearTimeout(dbTimer);
     dbTimer=setTimeout(writeDb,700);
@@ -944,6 +950,92 @@ $('#bkFile').addEventListener('change',function(){
   };
   r.readAsText(f);
 });
+
+
+/* ---------- auto-save to a file on this computer (Chrome/Edge) ---------- */
+var fsHandle=null,fsTimer=null,FSDB='haru-suchop-fs';
+function idb(mode,fn){
+  return new Promise(function(res){
+    try{
+      var rq=indexedDB.open(FSDB,1);
+      rq.onupgradeneeded=function(){rq.result.createObjectStore('k');};
+      rq.onerror=function(){res(null);};
+      rq.onsuccess=function(){
+        var tx=rq.result.transaction('k',mode),st=tx.objectStore('k'),r=fn(st);
+        tx.oncomplete=function(){res(r&&r.result!==undefined?r.result:null);};
+        tx.onerror=function(){res(null);};
+      };
+    }catch(e){res(null);}
+  });
+}
+function fsUi(state){ // 'off' | 'on' | 'ask'
+  $('#fsState').hidden=state!=='on';
+  $('#fsAllow').hidden=state!=='ask';
+  $('.fsgrp').hidden=!(window.showSaveFilePicker)||state==='on';
+}
+async function fsWrite(){
+  if(!fsHandle)return;
+  try{
+    var w=await fsHandle.createWritable();
+    await w.write(JSON.stringify(S,null,1));await w.close();
+  }catch(e){fsUi('ask');}
+}
+function fsQueue(){clearTimeout(fsTimer);fsTimer=setTimeout(fsWrite,400);}
+async function fsRead(){
+  try{
+    var f=await fsHandle.getFile(),t=await f.text();
+    if(!t.trim())return null;
+    var d=JSON.parse(t);
+    return d&&Array.isArray(d.routines)&&Array.isArray(d.events)&&Array.isArray(d.todos)?d:null;
+  }catch(e){return null;}
+}
+async function fsAttach(h,preferFile){
+  fsHandle=h;
+  await idb('readwrite',function(st){return st.put(h,'h');});
+  var d=await fsRead();
+  var localEmpty=!(S.routines.length||S.events.length||S.todos.length);
+  if(d&&(preferFile||localEmpty||(d.updatedAt||0)>(S.updatedAt||0))){
+    S=d;try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+    purge(true);renderAll();
+  }
+  await fsWrite();
+  fsUi('on');
+}
+async function fsInit(){
+  if(!window.showSaveFilePicker){fsUi('off');return;}
+  fsUi('off');
+  var h=await idb('readonly',function(st){return st.get('h');});
+  if(!h)return;
+  try{
+    var perm=h.queryPermission?await h.queryPermission({mode:'readwrite'}):'granted';
+    if(perm==='granted'){await fsAttach(h,false);}
+    else{fsHandle=h;fsUi('ask');}
+  }catch(e){}
+}
+var FSTYPES=[{description:'수첩 데이터',accept:{'application/json':['.json']}}];
+$('#fsNew').addEventListener('click',async function(){
+  try{
+    var h=await window.showSaveFilePicker({suggestedName:'haru-suchop-data.json',types:FSTYPES});
+    fsHandle=h;await idb('readwrite',function(st){return st.put(h,'h');});
+    await fsWrite();fsUi('on');toast('이 파일에 자동으로 저장돼요');
+  }catch(e){}
+});
+$('#fsOpen').addEventListener('click',async function(){
+  try{
+    var r=await window.showOpenFilePicker({types:FSTYPES,multiple:false});
+    var h=r[0];
+    var perm=h.requestPermission?await h.requestPermission({mode:'readwrite'}):'granted';
+    if(perm!=='granted')return;
+    await fsAttach(h,true);toast('저장 파일을 불러왔어요');
+  }catch(e){}
+});
+$('#fsAllow').addEventListener('click',async function(){
+  try{
+    var perm=await fsHandle.requestPermission({mode:'readwrite'});
+    if(perm==='granted')await fsAttach(fsHandle,false);
+  }catch(e){}
+});
+fsInit();
 
 /* ---------- desktop install ---------- */
 async function initDesktop(){
