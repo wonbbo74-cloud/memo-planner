@@ -238,8 +238,12 @@ html{font-size:clamp(11px,min(1.5vh,3.6vw),19px)}
 @media (min-width:1400px){
   .board{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
 }
+@media (max-width:999px){
+  .app{padding-left:clamp(1.1rem,7vw,3.5rem);padding-right:clamp(1.1rem,7vw,3.5rem)}
+  .top{padding:0 .65rem}
+}
 @media (max-width:560px){
-  .app{padding:.7rem .55rem 1.6rem;gap:.8rem}
+  .app{padding:.9rem clamp(1.1rem,7vw,3rem) 1.8rem;gap:.9rem}
   .top{gap:.5rem .7rem}
   .avatar-btn{width:3.6rem;height:3rem}
   .avatar-btn img.pimg{width:3.4rem!important}
@@ -248,7 +252,7 @@ html{font-size:clamp(11px,min(1.5vh,3.6vw),19px)}
   .clock{font-size:1.9rem}
   .next{padding:.35rem .7rem}
   .next b{font-size:1rem}
-  .board{gap:1.1rem;padding:0 .3rem .3rem}
+  .board{gap:1.2rem;padding:0 .4rem .4rem}
   .panel>header{padding:.4rem .8rem}
   .tab{font-size:1.1rem}
   .list{padding:.2rem .8rem .3rem}
