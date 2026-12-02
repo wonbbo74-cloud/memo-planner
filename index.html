@@ -280,6 +280,10 @@ html{font-size:clamp(11px,min(1.5vh,3.6vw),19px)}
 .editbtns button{--t:.125rem;--c:var(--pink);background:var(--c);color:var(--hot-dark);font-size:.82rem;padding:.2rem .9rem;cursor:pointer}
 .editbtns .save{--c:var(--hot);color:#fff}
 .x.ed:hover{color:var(--hot-dark)}
+
+.foot{display:flex;justify-content:center;gap:.5rem;align-items:center;padding:.9rem 0 1.2rem;color:var(--sub);font-size:.78rem}
+.foot button{color:var(--sub);text-decoration:underline;text-underline-offset:.18rem;cursor:pointer}
+.foot button:hover{color:var(--hot-dark)}
 </style>
 </head>
 <body>
@@ -347,6 +351,10 @@ html{font-size:clamp(11px,min(1.5vh,3.6vw),19px)}
       </div>
     </section>
   </main>
+  <footer class="foot">
+    <button type="button" id="bkSave">백업 저장</button><span>·</span><button type="button" id="bkLoad">백업 불러오기</button>
+    <input type="file" id="bkFile" accept=".json,application/json" hidden>
+  </footer>
 </div>
 <div class="toast nb" id="toast" role="status"></div>
 
@@ -910,6 +918,31 @@ $('#todoForm').addEventListener('submit',function(e){
   $('#todoTitle').value='';$('#todoDue').value='';starOn=false;
   $('#todoStar').setAttribute('aria-pressed','false');
   save();renderAll();
+});
+
+
+/* ---------- backup ---------- */
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+$('#bkSave').addEventListener('click',function(){
+  var blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='haru-suchop-backup-'+ymd(new Date())+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+  toast('백업 파일을 저장했어요');
+});
+$('#bkLoad').addEventListener('click',function(){$('#bkFile').click();});
+$('#bkFile').addEventListener('change',function(){
+  var f=this.files&&this.files[0];this.value='';if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var d=JSON.parse(r.result);
+      if(!d||!Array.isArray(d.routines)||!Array.isArray(d.events)||!Array.isArray(d.todos))throw 0;
+      S=d;save();purge(true);renderAll();toast('백업을 불러왔어요');
+    }catch(e){toast('백업 파일을 읽지 못했어요');}
+  };
+  r.readAsText(f);
 });
 
 /* ---------- desktop install ---------- */
