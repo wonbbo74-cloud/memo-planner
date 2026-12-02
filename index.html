@@ -560,6 +560,19 @@ function seed(){
 var S=null;
 try{var raw=localStorage.getItem(KEY);if(raw)S=JSON.parse(raw);}catch(e){}
 if(!S||!S.routines)S=seed();
+/* 링크로 내용 불러오기: 주소 끝에 #data=... 가 있고 지금 수첩이 비어 있을 때만 */
+try{
+  var mh=location.hash.match(/^#data=([A-Za-z0-9_-]+)/);
+  if(mh){
+    var empty=!(S.routines.length||S.events.length||S.todos.length);
+    if(empty){
+      var b64=mh[1].replace(/-/g,'+').replace(/_/g,'/');
+      var inc=JSON.parse(decodeURIComponent(escape(atob(b64))));
+      if(inc&&inc.routines&&inc.events&&inc.todos){S=inc;S.updatedAt=Date.now();localStorage.setItem(KEY,JSON.stringify(S));}
+    }
+    history.replaceState(null,'',location.pathname+location.search);
+  }
+}catch(e){}
 
 var dbDoc=null,dbTimer=null;
 function save(){
