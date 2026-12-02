@@ -271,6 +271,15 @@ html{font-size:clamp(11px,min(1.5vh,3.6vw),19px)}
 @container (max-width:380px){
   .row2{grid-template-columns:1fr}
 }
+
+/* edit */
+.item.editing{display:block}
+.editform{display:flex;flex-direction:column;gap:.55rem}
+.editform .title-edit{width:100%}
+.editbtns{display:flex;gap:.5rem;justify-content:flex-end}
+.editbtns button{--t:.125rem;--c:var(--pink);background:var(--c);color:var(--hot-dark);font-size:.82rem;padding:.2rem .9rem;cursor:pointer}
+.editbtns .save{--c:var(--hot);color:#fff}
+.x.ed:hover{color:var(--hot-dark)}
 </style>
 </head>
 <body>
@@ -402,6 +411,16 @@ var CROSS=[
 'O...O'
 ];
 var CROSS_PAL={O:'currentColor'};
+var PENCIL=[
+'.....OO',
+'....OOO',
+'...OOO.',
+'..OOO..',
+'.OOO...',
+'OOO....',
+'OO.....'
+];
+var PENCIL_PAL={O:'currentColor'};
 var BLOB=[
 '....OOOOOOOOOO....',
 '..OOWWWWWWWWWWOO..',
@@ -627,6 +646,36 @@ function editable(span,current,onSave){
 function xBtn(label,fn){
   return h('button',{class:'x',type:'button','aria-label':label,title:'삭제',onclick:fn},sprite(CROSS,CROSS_PAL,3));
 }
+function editBtn(label,fn){
+  return h('button',{class:'x ed',type:'button','aria-label':label,title:'수정',onclick:fn},sprite(PENCIL,PENCIL_PAL,3));
+}
+var editId=null;
+function editForm(fields,onSave){
+  var form=h('form',{class:'editform',autocomplete:'off'});
+  var inputs={};
+  fields.forEach(function(f){
+    var inp=h('input',{type:f.type,class:f.type==='text'?'title-edit':''});
+    inp.value=f.value||'';inputs[f.key]=inp;
+    if(f.type==='text'){inp.setAttribute('aria-label',f.label);form.append(inp);}
+  });
+  var rows=h('div',{class:'row2'});
+  fields.forEach(function(f){
+    if(f.type==='text')return;
+    rows.append(h('label',{},h('span',{},f.label),inputs[f.key]));
+  });
+  if(rows.children.length)form.append(rows);
+  form.append(h('div',{class:'editbtns'},
+    h('button',{type:'submit',class:'nb save'},'저장'),
+    h('button',{type:'button',class:'nb cancel',onclick:function(){editId=null;renderAll();}},'취소')));
+  form.addEventListener('submit',function(e){
+    e.preventDefault();
+    var vals={};for(var k in inputs)vals[k]=inputs[k].value;
+    onSave(vals);
+  });
+  form.addEventListener('keydown',function(e){if(e.key==='Escape'){editId=null;renderAll();}});
+  setTimeout(function(){var f=form.querySelector('input');if(f){f.focus();f.select&&f.select();}},0);
+  return form;
+}
 function checkBtn(on,label,fn,disabled){
   return h('button',{class:'check nb',type:'button','aria-pressed':on?'true':'false','aria-label':label,onclick:fn,disabled:!!disabled},pimg(IMG_HEART,20));
 }
@@ -683,6 +732,22 @@ function renderEvents(){
     var running=ev.start&&startOf(ev)<=now&&endOf(ev)>now;
     var soon=ev.start&&!running&&(startOf(ev)-now)<=3600000&&(startOf(ev)-now)>0;
     var tstr=ev.start?(ev.end?ev.start+' – '+ev.end:ev.start):'하루 종일';
+    if(editId===ev.id){
+      box.append(h('div',{class:'item editing'},h('div',{class:'body'},editForm([
+        {key:'title',type:'text',label:'일정 이름',value:ev.title},
+        {key:'date',type:'date',label:'날짜',value:ev.date},
+        {key:'start',type:'time',label:'시작',value:ev.start},
+        {key:'end',type:'time',label:'끝',value:ev.end}
+      ],function(v){
+        var t=v.title.trim();if(!t){toast('일정 이름을 입력해 주세요');return;}
+        var st=v.start,en=v.end;if(!st)en='';if(st&&en&&en<=st)en='';
+        var n={id:ev.id,title:t,date:v.date||ev.date,start:st,end:en};
+        if(endOf(n)<=new Date()){toast('이미 지난 시간이에요. 날짜나 시간을 확인해 주세요');return;}
+        ev.title=n.title;ev.date=n.date;ev.start=n.start;ev.end=n.end;delete ev.sample;
+        editId=null;save();renderAll();
+      }))));
+      return;
+    }
     var title=h('span',{class:'title',title:'두 번 눌러 이름 수정'},ev.title);
     editable(title,ev.title,function(v){ev.title=v;save();renderAll();});
     box.append(h('div',{class:'item'},
@@ -691,6 +756,7 @@ function renderEvents(){
           running?h('span',{class:'pill now nb'},'진행 중'):null,
           soon?h('span',{class:'pill soon nb'},relLabel(ev)):null,
           ev.sample?h('span',{class:'pill ex nb'},'예시'):null)),
+      editBtn(ev.title+' 수정',function(){editId=ev.id;renderAll();}),
       xBtn(ev.title+' 삭제',function(){S.events=S.events.filter(function(x){return x!==ev;});save();renderAll();})
     ));
   });
@@ -708,6 +774,17 @@ function renderTodos(){
     return 0;
   });
   list.forEach(function(t){
+    if(editId===t.id){
+      box.append(h('div',{class:'item editing'},h('div',{class:'body'},editForm([
+        {key:'title',type:'text',label:'할 일 이름',value:t.title},
+        {key:'due',type:'date',label:'기한',value:t.due}
+      ],function(v){
+        var x=v.title.trim();if(!x){toast('할 일 이름을 입력해 주세요');return;}
+        t.title=x;t.due=v.due||'';delete t.sample;
+        editId=null;save();renderAll();
+      }))));
+      return;
+    }
     var title=h('span',{class:'title',title:'두 번 눌러 이름 수정'},t.title);
     editable(title,t.title,function(v){t.title=v;save();renderAll();});
     var due=null;
@@ -727,6 +804,7 @@ function renderTodos(){
       h('div',{class:'body'},title,
         (due||t.sample)?h('div',{class:'meta'},due,t.sample?h('span',{class:'pill ex nb'},'예시'):null):null),
       star,
+      editBtn(t.title+' 수정',function(){editId=t.id;renderAll();}),
       xBtn(t.title+' 삭제',function(){S.todos=S.todos.filter(function(x){return x!==t;});save();renderAll();})
     ));
   });
