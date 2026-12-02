@@ -260,6 +260,17 @@ html{font-size:clamp(11px,min(1.5vh,3.6vw),19px)}
   .item{padding:.5rem 0}
   .cal{padding:.6rem .6rem .8rem}
 }
+
+/* form rows: labels aligned, inputs fill the row */
+.panel{container-type:inline-size}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:.55rem .7rem;width:100%;align-items:center}
+.row2 label{display:flex;align-items:center;gap:.5rem;min-width:0}
+.row2 label:first-child{grid-column:1/-1}
+.row2 label>span{flex:none;min-width:2.1rem;color:var(--sub);font-size:.82rem}
+.row2 label>input{flex:1 1 auto;min-width:0;width:100%}
+@container (max-width:380px){
+  .row2{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -296,9 +307,9 @@ html{font-size:clamp(11px,min(1.5vh,3.6vw),19px)}
         <input type="text" id="eventTitle" placeholder="일정 이름" aria-label="일정 이름">
         <button class="go nb" type="submit">추가</button>
         <div class="row2">
-          <label>날짜 <input type="date" id="eventDate"></label>
-          <label>시작 <input type="time" id="eventStart"></label>
-          <label>끝 <input type="time" id="eventEnd"></label>
+          <label><span>날짜</span><input type="date" id="eventDate"></label>
+          <label><span>시작</span><input type="time" id="eventStart"></label>
+          <label><span>끝</span><input type="time" id="eventEnd"></label>
         </div>
       </form>
     </section>
@@ -310,7 +321,7 @@ html{font-size:clamp(11px,min(1.5vh,3.6vw),19px)}
         <input type="text" id="todoTitle" placeholder="할 일" aria-label="할 일 이름">
         <button class="star nb" type="button" id="todoStar" aria-pressed="false" aria-label="중요 표시" title="중요"></button>
         <button class="go nb" type="submit">추가</button>
-        <div class="row2"><label>기한 <input type="date" id="todoDue"></label></div>
+        <div class="row2"><label><span>기한</span><input type="date" id="todoDue"></label></div>
       </form>
     </section>
   
